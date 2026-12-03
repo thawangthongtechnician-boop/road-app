@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover">
+<title>ระบบข้อมูลทางหลวงท้องถิ่น</title>
+<meta name="theme-color" content="#1A237E">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ทางหลวงท้องถิ่น">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
+<link href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{ --brand:#1A237E; --brand2:#3949AB; }
+  *{ font-family:'Sarabun',sans-serif; -webkit-tap-highlight-color:transparent; }
+  body{ background:#eef1f7; overflow-x:hidden; }
+  .btn,.form-control,.form-select{ border-radius:9px; }
+
+  #loginScreen{ position:fixed; inset:0; z-index:3000;
+    background:linear-gradient(135deg,var(--brand) 0%,var(--brand2) 60%,#5C6BC0 100%);
+    display:flex; align-items:center; justify-content:center; padding:16px; }
+  .login-card{ width:100%; max-width:400px; border:0; border-radius:18px; box-shadow:0 18px 50px rgba(0,0,0,.3); }
+  .login-logo{ width:72px;height:72px;border-radius:50%;background:var(--brand);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-size:34px;margin:0 auto 12px; }
+
+  .navbar{ padding:.4rem .6rem; }
+  .navbar-brand{ font-size:.98rem; line-height:1.15; }
+  .navbar-brand small{ display:block; font-size:.68rem; opacity:.85; font-weight:300; }
+  .ver-badge{ font-size:.6rem; padding:.18rem .4rem; }
+
+  .stat-card{ border:0; border-radius:13px; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  .stat-num{ font-size:1.35rem; font-weight:700; line-height:1.1; }
+  .stat-label{ font-size:.74rem; color:#667; }
+  .surface-chip{ display:inline-flex; align-items:center; gap:5px; background:#fff;
+    border-radius:20px; padding:3px 11px; font-size:.76rem; box-shadow:0 1px 4px rgba(0,0,0,.08); white-space:nowrap; }
+  .chip-dot{ width:11px;height:11px;border-radius:50%;flex:0 0 11px; display:inline-block; }
+  #surfaceChips{ overflow-x:auto; white-space:nowrap; padding-bottom:3px; }
+  #surfaceChips::-webkit-scrollbar{ height:4px; }
+
+  #mapWrap{ position:relative; }
+  #map{ height:calc(100vh - 300px); min-height:360px; border-radius:14px; box-shadow:0 2px 10px rgba(0,0,0,.1); z-index:1; }
+  #listPane{ height:calc(100vh - 300px); min-height:360px; overflow-y:auto; padding-right:5px; }
+
+  .map-fab{ position:absolute; right:12px; bottom:12px; z-index:500; display:flex; flex-direction:column; gap:7px; }
+  .fab-btn{ width:40px; height:40px; border-radius:50%; background:#fff; border:0;
+    box-shadow:0 3px 10px rgba(0,0,0,.28); display:flex; align-items:center; justify-content:center;
+    font-size:17px; color:var(--brand); }
+  .fab-btn.on{ background:var(--brand); color:#fff; }
+  .legend-box{ position:absolute; right:60px; bottom:12px; z-index:500;
+    background:rgba(255,255,255,.97); padding:9px 12px; border-radius:11px;
+    box-shadow:0 4px 18px rgba(0,0,0,.22); font-size:.72rem; line-height:1.6;
+    display:none; max-width:205px; max-height:60%; overflow-y:auto; }
+  .legend-box.show{ display:block; }
+
+  .pin{ display:block; width:17px; height:17px; border-radius:50% 50% 50% 0;
+    transform:rotate(-45deg); border:2.5px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.45); }
+  .rpin{ display:flex; align-items:center; justify-content:center; width:22px; height:22px;
+    border-radius:50%; border:2.5px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.45); color:#fff; font-size:11px; }
+  .v-handle{ display:block; width:15px; height:15px; border-radius:50%; border:3px solid #fff; box-shadow:0 1px 5px rgba(0,0,0,.5); }
+  .m-handle{ display:block; width:11px; height:11px; border-radius:50%; border:2px solid #fff; opacity:.75; }
+
+  .road-card{ border:0; border-left:5px solid #ccc; border-radius:11px; cursor:pointer;
+    transition:.15s; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  .road-card:active{ transform:scale(.99); }
+  .road-card .rid{ font-size:.75rem; color:#5C6BC0; font-weight:600; }
+  .road-card .rname{ font-weight:600; font-size:.94rem; }
+  .meta{ font-size:.76rem; color:#667; }
+  .badge-status{ font-size:.68rem; font-weight:500; }
+
+  .thumb-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(88px,1fr)); gap:7px; }
+  .thumb{ position:relative; padding-top:74%; border-radius:8px; overflow:hidden; background:#dfe3ec; cursor:pointer; }
+  .thumb img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+  .thumb .rm{ position:absolute; top:2px; right:2px; z-index:2; border-radius:50%;
+    width:21px; height:21px; padding:0; line-height:1; font-size:11px; }
+  .thumb .tag{ position:absolute; bottom:2px; left:2px; font-size:.55rem; }
+
+  #editMap{ height:310px; border-radius:11px; border:1px solid #ccd; }
+  #repairMap{ height:290px; border-radius:11px; border:1px solid #ccd; }
+  .pt-row{ font-size:.75rem; font-family:monospace; }
+  .tip-box{ background:#FFF8E1; border:1px solid #FFE082; border-radius:8px; padding:8px 11px; font-size:.75rem; line-height:1.6; }
+  .sec-title{ font-size:.86rem; font-weight:700; color:var(--brand); border-bottom:2px solid #E8EAF6; padding-bottom:3px; margin-bottom:8px; }
+  .mat-tb td{ padding:.18rem .2rem; }
+  .doc-card{ border:0; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,.09); transition:.15s; }
+  .doc-card:hover{ transform:translateY(-2px); box-shadow:0 6px 16px rgba(0,0,0,.14); }
+
+  .rp-item{ border:0; border-left:4px solid #E53935; border-radius:10px; box-shadow:0 2px 6px rgba(0,0,0,.08); }
+  .rp-date{ font-size:.73rem; color:#667; }
+  .rp-type{ font-weight:700; font-size:.9rem; }
+
+  .toast-box{ position:fixed; top:10px; left:50%; transform:translateX(-50%); z-index:4000; width:92%; max-width:360px; }
+  .loading{ position:fixed; inset:0; background:rgba(255,255,255,.78); z-index:3500;
+    display:none; align-items:center; justify-content:center; flex-direction:column; gap:12px; }
+  .loading.show{ display:flex; }
+
+  @media (max-width:991.98px){
+    #map,#listPane{ height:calc(100vh - 335px); min-height:320px; }
+    .pane{ display:none; }
+    .pane.active{ display:block; }
+    .modal-footer .btn{ flex:1 1 auto; min-width:46%; }
+  }
+  @media (min-width:992px){ #mobileTabs{ display:none!important; } }
+  .offcanvas-body .list-group-item{ font-size:.95rem; padding:.85rem .9rem; border:0; border-bottom:1px solid #eee; }
+
+  #printArea{ display:none; }
+  @media print{
+    body{ background:#fff; }
+    body > *:not(#printArea){ display:none!important; }
+    #printArea{ display:block!important; }
+    .prt-head{ text-align:center; border-bottom:2.5px solid #000; padding-bottom:8px; margin-bottom:13px; }
+    .prt-head h4{ margin:0; font-weight:700; }
+    .prt-table{ width:100%; border-collapse:collapse; font-size:13.5px; }
+    .prt-table td,.prt-table th{ border:1px solid #444; padding:5px 8px; }
+    .prt-table th{ background:#eee!important; -webkit-print-color-adjust:exact; text-align:left; }
+    .prt-imgs{ display:grid; grid-template-columns:repeat(2,1fr); gap:7px; margin-top:10px; }
+    .prt-imgs img{ width:100%; height:175px; object-fit:cover; border:1px solid #666; }
+    .prt-sign{ margin-top:42px; text-align:right; font-size:13.5px; line-height:2; }
+    @page{ size:A4; margin:15mm; }
+  }
+</style>
+</head>
+<body>
+
+
+<!-- หน้าตั้งค่าที่อยู่เซิร์ฟเวอร์ (แสดงเมื่อยังไม่ได้ตั้งค่า หรือเชื่อมต่อไม่ได้) -->
+<div id="setupScreen" style="display:none;position:fixed;inset:0;z-index:3200;background:linear-gradient(135deg,#1A237E,#3949AB);align-items:center;justify-content:center;padding:16px">
+  <div class="card p-4" style="width:100%;max-width:440px;border-radius:18px">
+    <h5 class="fw-bold mb-1"><i class="bi bi-gear-fill me-1"></i>ตั้งค่าการเชื่อมต่อ</h5>
+    <p class="text-muted small">วาง URL ของ Web App (Google Apps Script) ที่ Deploy ไว้ ลงท้ายด้วย <code>/exec</code></p>
+    <input type="url" class="form-control mb-2" id="setupUrl" placeholder="https://script.google.com/macros/s/.../exec">
+    <div id="setupErr" class="text-danger small mb-2 d-none"></div>
+    <button class="btn btn-primary w-100 fw-bold" id="setupSave">บันทึกและเชื่อมต่อ</button>
+  </div>
+</div>
+
+<div id="loginScreen">
+  <div class="card login-card p-4">
+    <div class="login-logo"><i class="bi bi-signpost-split-fill"></i></div>
+    <h5 class="text-center fw-bold mb-1" id="loginTitle">ระบบข้อมูลทางหลวงท้องถิ่น</h5>
+    <p class="text-center text-muted small mb-4" id="loginSub">เทศบาลตำบลท่าวังทอง</p>
+    <div class="input-group mb-2">
+      <span class="input-group-text"><i class="bi bi-person-fill"></i></span>
+      <input type="text" class="form-control" id="userInput" placeholder="ชื่อผู้ใช้ (Username)" autocomplete="off">
+    </div>
+    <div class="input-group mb-2">
+      <span class="input-group-text"><i class="bi bi-key-fill"></i></span>
+      <input type="password" class="form-control" id="passInput" placeholder="รหัสผ่าน" autocomplete="off">
+      <button class="btn btn-outline-secondary" type="button" id="togglePass"><i class="bi bi-eye"></i></button>
+    </div>
+    <div id="loginErr" class="text-danger small mb-2 d-none"></div>
+    <button class="btn btn-primary w-100 py-2 fw-bold" id="btnLogin">
+      <i class="bi bi-box-arrow-in-right me-1"></i> เข้าสู่ระบบ</button>
+    <p class="text-center text-muted mt-3 mb-0" style="font-size:.68rem">
+      กรอกเฉพาะรหัสผ่านก็เข้าได้ หากไม่ได้ตั้ง Username</p>
+    <p class="text-center text-muted mt-1 mb-0" style="font-size:.65rem" id="verText"></p>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+  <nav class="navbar navbar-dark sticky-top" style="background:var(--brand)">
+    <div class="container-fluid">
+      <span class="navbar-brand mb-0 fw-bold">
+        <i class="bi bi-signpost-split-fill me-1"></i><span id="navTitle">ระบบข้อมูลทางหลวงท้องถิ่น</span>
+        <small id="navSub">เทศบาลตำบลท่าวังทอง</small>
+      </span>
+      <div class="d-flex align-items-center gap-1">
+        <span class="badge bg-success ver-badge" id="verBadge">v6.0</span>
+        <span class="badge rounded-pill" id="roleBadge" style="font-size:.66rem">ผู้ใช้</span>
+        <button class="btn btn-sm btn-light px-2 py-1" type="button" data-bs-toggle="offcanvas" data-bs-target="#menuDrawer">
+          <i class="bi bi-list fs-5"></i></button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="offcanvas offcanvas-end" tabindex="-1" id="menuDrawer" style="max-width:88vw;width:330px">
+    <div class="offcanvas-header text-white py-2" style="background:var(--brand)">
+      <h6 class="offcanvas-title fw-bold mb-0"><i class="bi bi-menu-button-wide me-2"></i>เมนูระบบ</h6>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+      <div class="list-group list-group-flush">
+        <a href="#" class="list-group-item list-group-item-action" onclick="return mClick(loadData)">
+          <i class="bi bi-arrow-clockwise text-primary me-2"></i> รีเฟรชข้อมูลล่าสุด</a>
+        <a href="#" class="list-group-item list-group-item-action" onclick="return mClick(openGlobalRepairs)">
+          <i class="bi bi-tools text-success me-2"></i> ทะเบียนงานซ่อมบำรุง</a>
+        <a href="#" class="list-group-item list-group-item-action" onclick="return mClick(openStats)">
+          <i class="bi bi-bar-chart-fill text-info me-2"></i> สถิติงานซ่อมบำรุง</a>
+        <a href="#" class="list-group-item list-group-item-action admin-tech" onclick="return mClick(function(){openForm('add');})">
+          <i class="bi bi-plus-circle-fill text-success me-2"></i> เพิ่มสายทางใหม่</a>
+        <a href="#" class="list-group-item list-group-item-action" onclick="return mClick(doExportExcel)">
+          <i class="bi bi-file-earmark-excel text-success me-2"></i> ดาวน์โหลด Excel</a>
+        <a href="#" class="list-group-item list-group-item-action" onclick="return mClick(doExportCsv)">
+          <i class="bi bi-filetype-csv text-secondary me-2"></i> ดาวน์โหลด CSV</a>
+        <a href="#" class="list-group-item list-group-item-action" onclick="return mClick(makeSummaryReport)">
+          <i class="bi bi-file-earmark-spreadsheet text-primary me-2"></i> รายงานสรุปงบ+วัสดุ</a>
+        <a href="#" class="list-group-item list-group-item-action" onclick="return mClick(printSummary)">
+          <i class="bi bi-printer text-dark me-2"></i> พิมพ์บัญชีสายทาง A4</a>
+        <a href="#" class="list-group-item list-group-item-action admin-only" onclick="return mClick(openUserModal)">
+          <i class="bi bi-people-fill text-primary me-2"></i> จัดการผู้ใช้งานระบบ</a>
+        <a href="#" class="list-group-item list-group-item-action admin-only" onclick="return mClick(openTrash)">
+          <i class="bi bi-trash3 text-danger me-2"></i> ถังขยะ (กู้คืนสายทาง)</a>
+        <a href="#" class="list-group-item list-group-item-action admin-only" onclick="return mClick(openLogs)">
+          <i class="bi bi-clock-history text-secondary me-2"></i> ประวัติการทำงาน</a>
+        <a href="#" class="list-group-item list-group-item-action text-danger fw-bold" onclick="return mClick(doLogout)">
+          <i class="bi bi-box-arrow-right me-2"></i> ออกจากระบบ</a>
+      </div>
+    </div>
+  </div>
+
+  <div class="container-fluid py-2">
+    <div class="row g-2 mb-2">
+      <div class="col-4 col-lg-2"><div class="card stat-card p-2">
+        <div class="stat-num text-center" id="stTotal">0</div>
+        <div class="stat-label text-center">สายทาง</div></div></div>
+      <div class="col-4 col-lg-2"><div class="card stat-card p-2">
+        <div class="stat-num text-center text-success" id="stKm">0</div>
+        <div class="stat-label text-center">ระยะรวม (กม.)</div></div></div>
+      <div class="col-4 col-lg-2"><div class="card stat-card p-2">
+        <div class="stat-num text-center text-danger" id="stRepair">0</div>
+        <div class="stat-label text-center">งานซ่อม 30 วัน</div></div></div>
+      <div class="col-12 col-lg-6"><div class="card stat-card p-2 px-3 h-100 d-flex justify-content-center">
+        <div id="surfaceChips" class="d-flex gap-2"></div></div></div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-2"><div class="card-body py-2">
+      <div class="row g-2">
+        <div class="col-12 col-lg-4"><div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="text" class="form-control" id="fSearch" placeholder="ค้นหารหัส / ชื่อสายทาง / หมายเหตุ">
+        </div></div>
+        <div class="col-6 col-lg-2"><select class="form-select form-select-sm" id="fVillage"><option value="">ทุกหมู่บ้าน</option></select></div>
+        <div class="col-6 col-lg-2"><select class="form-select form-select-sm" id="fSurface"><option value="">ทุกผิวทาง</option></select></div>
+        <div class="col-6 col-lg-2"><select class="form-select form-select-sm" id="fStatus"><option value="">ทุกสภาพ</option></select></div>
+        <div class="col-6 col-lg-2 d-flex gap-1">
+          <button class="btn btn-sm btn-outline-secondary flex-fill" onclick="clearFilter()"><i class="bi bi-x-circle"></i> ล้าง</button>
+          <button class="btn btn-sm btn-success flex-fill admin-tech" onclick="openForm('add')"><i class="bi bi-plus-lg"></i></button>
+        </div>
+      </div>
+    </div></div>
+
+    <ul class="nav nav-pills nav-fill mb-2" id="mobileTabs">
+      <li class="nav-item"><button class="nav-link active" onclick="switchPane('map',this)"><i class="bi bi-map"></i> แผนที่</button></li>
+      <li class="nav-item"><button class="nav-link" onclick="switchPane('list',this)"><i class="bi bi-list-ul"></i> รายการ (<span id="tabCount">0</span>)</button></li>
+    </ul>
+
+    <div class="row g-2">
+      <div class="col-lg-7 pane active" id="paneMap">
+        <div id="mapWrap">
+          <div id="map"></div>
+          <div class="map-fab">
+            <button class="fab-btn" id="fabRepair" onclick="toggleRepairLayer()" title="จุดซ่อม"><i class="bi bi-tools"></i></button>
+            <button class="fab-btn" onclick="fitAll()" title="ดูทั้งหมด"><i class="bi bi-arrows-fullscreen"></i></button>
+            <button class="fab-btn" id="fabLegend" onclick="toggleLegend()" title="สัญลักษณ์"><i class="bi bi-list-ul"></i></button>
+          </div>
+          <div class="legend-box" id="legendBox">
+            <div class="fw-bold mb-1">ประเภทผิวจราจร</div><div id="legendSurface"></div>
+            <div class="fw-bold mt-2 mb-1">จุดซ่อมบำรุง</div><div id="legendRepair"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-5 pane" id="paneList">
+        <div class="d-flex justify-content-between align-items-center mb-2 px-1">
+          <span class="fw-bold" style="font-size:.88rem"><i class="bi bi-list-ul me-1"></i>รายการสายทาง</span>
+          <span class="badge bg-secondary" id="listCount">0</span>
+        </div>
+        <div id="listPane"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- รายละเอียดสายทาง -->
+<div class="modal fade" id="detailModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down">
+    <div class="modal-content">
+      <div class="modal-header text-white py-2" style="background:var(--brand)">
+        <h6 class="modal-title fw-bold"><i class="bi bi-info-circle me-1"></i>รายละเอียดสายทาง</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <ul class="nav nav-tabs nav-fill mb-3">
+          <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabInfo"><i class="bi bi-file-text"></i> ข้อมูลสายทาง</button></li>
+          <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabRepair"><i class="bi bi-tools"></i> ประวัติการซ่อม (<span id="dRepCount">0</span>)</button></li>
+        </ul>
+        <div class="tab-content">
+          <div class="tab-pane fade show active" id="tabInfo"></div>
+          <div class="tab-pane fade" id="tabRepair"></div>
+        </div>
+      </div>
+      <div class="modal-footer flex-wrap gap-1 py-2">
+        <button class="btn btn-sm btn-primary" id="btnNav"><i class="bi bi-sign-turn-right-fill"></i> นำทาง</button>
+        <button class="btn btn-sm btn-outline-primary" id="btnZoom"><i class="bi bi-crosshair"></i> ดูบนแผนที่</button>
+        <button class="btn btn-sm btn-success admin-tech" id="btnAddRepair"><i class="bi bi-tools"></i> บันทึกงานซ่อม</button>
+        <button class="btn btn-sm btn-success admin-tech" id="btnDocFolder"><i class="bi bi-folder-fill"></i> เอกสารประกอบ</button>
+        <button class="btn btn-sm btn-outline-primary" id="btnRoadReport"><i class="bi bi-file-earmark-spreadsheet"></i> รายงานสาย</button>
+        <button class="btn btn-sm btn-outline-dark" id="btnPrintOne"><i class="bi bi-printer"></i> พิมพ์</button>
+        <button class="btn btn-sm btn-warning admin-tech" id="btnEdit"><i class="bi bi-pencil-square"></i> แก้ไข</button>
+        <button class="btn btn-sm btn-danger admin-only" id="btnDel"><i class="bi bi-trash3"></i> ลบ</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ศูนย์เอกสารสายทาง -->
+<div class="modal fade" id="docModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-sm-down">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-folder2-open me-1"></i>ศูนย์เอกสารสายทาง</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-light border py-2 mb-3">
+          <div class="fw-bold" id="docRoadName">-</div>
+          <div class="small text-muted" id="docRoadId">-</div>
+        </div>
+        <div id="docBody"></div>
+        <div class="tip-box mt-3">
+          <b>วิธีนำเอกสารเข้าโฟลเดอร์</b><br>
+          <b>บนคอมพิวเตอร์</b> — กด "เปิด / อัปโหลด" แล้ว <b>ลากไฟล์จากเครื่องมาปล่อยลงหน้า Drive</b> หรือกดปุ่ม <b>+ ใหม่ → อัปโหลดไฟล์</b><br>
+          <b>บนมือถือ</b> — กด "เปิด / อัปโหลด" จะเข้าแอป Google ไดรฟ์ → กดปุ่ม <b>+</b> มุมขวาล่าง → เลือก <b>อัปโหลด</b> / <b>ถ่ายภาพ</b> / <b>สแกน</b> เอกสารกระดาษเป็น PDF<br>
+          <b>เปิดไม่ได้?</b> — กดปุ่มคัดลอกลิงก์ แล้วนำไปวางในเบราว์เซอร์ที่ล็อกอินบัญชีเดียวกับเจ้าของระบบ
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <a href="#" target="_blank" rel="noopener" class="btn btn-sm btn-outline-dark" id="docMainLink">
+          <i class="bi bi-folder2-open"></i> เปิดโฟลเดอร์หลัก</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- จัดการผู้ใช้ -->
+<div class="modal fade" id="userModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header bg-primary text-white py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-people-fill me-1"></i>จัดการผู้ใช้งานระบบ</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="card bg-light border-0 p-3 mb-3">
+          <h6 class="fw-bold mb-2 text-primary" id="userFormTitle">เพิ่มผู้ใช้งานใหม่</h6>
+          <input type="hidden" id="uEditMode" value="add">
+          <div class="row g-2">
+            <div class="col-md-3"><label class="form-label small fw-bold mb-1">Username</label>
+              <input type="text" class="form-control form-control-sm" id="uName" placeholder="staff01"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold mb-1">Password</label>
+              <input type="text" class="form-control form-control-sm" id="uPass" placeholder="รหัสผ่าน"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold mb-1">ชื่อ-นามสกุล</label>
+              <input type="text" class="form-control form-control-sm" id="uDisplay" placeholder="นายสมชาย ใจดี"></div>
+            <div class="col-md-3"><label class="form-label small fw-bold mb-1">สิทธิ์การใช้งาน</label>
+              <select class="form-select form-select-sm" id="uRole">
+                <option value="view">View — ดูอย่างเดียว</option>
+                <option value="tech">Technician — บันทึกงานซ่อม/เอกสาร</option>
+                <option value="admin">Admin — ผู้ดูแลสูงสุด</option>
+              </select></div>
+          </div>
+          <div class="mt-2 text-end">
+            <button class="btn btn-sm btn-secondary" onclick="resetUserForm()">ล้างฟอร์ม</button>
+            <button class="btn btn-sm btn-success px-4" onclick="saveUserForm()"><i class="bi bi-save me-1"></i>บันทึกผู้ใช้</button>
+          </div>
+        </div>
+        <div id="userTableBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- งานซ่อม -->
+<div class="modal fade" id="repairModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white py-2">
+        <h6 class="modal-title fw-bold" id="rpTitle"><i class="bi bi-tools me-1"></i>บันทึกงานซ่อมบำรุง</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="rpId">
+        <div class="alert alert-light border py-2 mb-3">
+          <div class="fw-bold" id="rpRoadLabel">-</div>
+          <div class="small text-muted" id="rpRoadSub">-</div>
+        </div>
+        <div class="row g-3">
+          <div class="col-lg-6">
+            <div class="sec-title"><i class="bi bi-clipboard-check me-1"></i>ข้อมูลการซ่อม</div>
+            <div class="row g-2 mb-2">
+              <div class="col-6"><label class="form-label small fw-bold mb-1">วันที่ซ่อม</label>
+                <input type="date" class="form-control form-control-sm" id="rpDate"></div>
+              <div class="col-6"><label class="form-label small fw-bold mb-1">สถานะงาน</label>
+                <select class="form-select form-select-sm" id="rpStatus"></select></div>
+            </div>
+            <div class="mb-2"><label class="form-label small fw-bold mb-1">ประเภทงานซ่อม</label>
+              <select class="form-select form-select-sm" id="rpType"></select></div>
+            <div class="mb-2"><label class="form-label small fw-bold mb-1">รายละเอียดการซ่อม</label>
+              <textarea class="form-control form-control-sm" id="rpDesc" rows="3"></textarea></div>
+            <div class="row g-2 mb-2">
+              <div class="col-6"><label class="form-label small fw-bold mb-1">งบประมาณ (บาท)</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="rpBudget"></div>
+              <div class="col-6"><label class="form-label small fw-bold mb-1">แหล่งงบประมาณ</label>
+                <select class="form-select form-select-sm" id="rpSource"></select></div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6"><label class="form-label small fw-bold mb-1">ผู้ดำเนินการ</label>
+                <input class="form-control form-control-sm" id="rpContractor"></div>
+              <div class="col-6"><label class="form-label small fw-bold mb-1">ผู้ควบคุมงาน</label>
+                <input class="form-control form-control-sm" id="rpSupervisor"></div>
+            </div>
+            <div class="form-check form-switch mb-3">
+              <input class="form-check-input" type="checkbox" id="rpShowMain" checked>
+              <label class="form-check-label small fw-bold text-success" for="rpShowMain">
+                ปักหมุดบนแผนที่หน้าหลัก <span class="text-muted fw-normal">(ซ่อนอัตโนมัติใน 30 วัน)</span></label>
+            </div>
+            <div class="sec-title d-flex justify-content-between align-items-center">
+              <span><i class="bi bi-box-seam me-1"></i>รายการวัสดุที่ใช้</span>
+              <button class="btn btn-sm btn-outline-success py-0 px-2" onclick="addMatRow()"><i class="bi bi-plus-lg"></i> เพิ่ม</button>
+            </div>
+            <div class="border rounded p-1 mb-3" style="max-height:190px;overflow-y:auto">
+              <table class="table table-sm table-borderless align-middle mb-0 mat-tb" style="font-size:.78rem">
+                <thead class="table-light"><tr><th>รายการวัสดุ</th><th style="width:72px">ปริมาณ</th><th style="width:86px">หน่วย</th><th style="width:30px"></th></tr></thead>
+                <tbody id="matBody"></tbody>
+              </table>
+            </div>
+            <div class="sec-title"><i class="bi bi-images me-1"></i>รูปภาพงานซ่อม</div>
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label small fw-bold mb-1 text-danger">ก่อนซ่อม (<span id="cntB">0</span>)</label>
+                <input type="file" class="form-control form-control-sm mb-1" id="fileB" accept="image/*" multiple>
+                <div class="thumb-grid" id="prevB"></div></div>
+              <div class="col-6"><label class="form-label small fw-bold mb-1 text-success">หลังซ่อม (<span id="cntA">0</span>)</label>
+                <input type="file" class="form-control form-control-sm mb-1" id="fileA" accept="image/*" multiple>
+                <div class="thumb-grid" id="prevA"></div></div>
+            </div>
+          </div>
+          <div class="col-lg-6">
+            <div class="sec-title"><i class="bi bi-geo-alt-fill me-1"></i>ตำแหน่งจุดซ่อม</div>
+            <div class="btn-group btn-group-sm w-100 mb-2">
+              <input type="radio" class="btn-check" name="rpMode" id="mdPoint" checked onchange="setRpMode('point')">
+              <label class="btn btn-outline-primary" for="mdPoint"><i class="bi bi-geo-alt-fill"></i> จุดเดียว</label>
+              <input type="radio" class="btn-check" name="rpMode" id="mdSeg" onchange="setRpMode('segment')">
+              <label class="btn btn-outline-primary" for="mdSeg"><i class="bi bi-reception-4"></i> ช่วงถนน</label>
+            </div>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+              <button class="btn btn-sm btn-info text-white flex-fill" onclick="rpGps()"><i class="bi bi-crosshair"></i> พิกัดปัจจุบัน</button>
+              <button class="btn btn-sm btn-outline-secondary flex-fill" onclick="rpClear()"><i class="bi bi-eraser"></i> ล้างหมุด</button>
+              <button class="btn btn-sm btn-outline-dark flex-fill" onclick="rpFit()"><i class="bi bi-arrows-fullscreen"></i> ดูทั้งสาย</button>
+            </div>
+            <div id="repairMap" class="mb-2"></div>
+            <div class="tip-box mb-2" id="rpTip"></div>
+            <div class="row g-2 mb-2">
+              <div class="col-6"><label class="form-label small mb-0">Lat</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="rpLat" oninput="rpFromInput()"></div>
+              <div class="col-6"><label class="form-label small mb-0">Lng</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="rpLng" oninput="rpFromInput()"></div>
+            </div>
+            <div class="row g-2">
+              <div class="col-6"><label class="form-label small mb-0">ความยาว (ม.)</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="rpLen"></div>
+              <div class="col-6"><label class="form-label small mb-0">พื้นที่ (ตร.ม.)</label>
+                <input type="number" step="any" class="form-control form-control-sm" id="rpArea"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-success btn-sm px-4" onclick="saveRepairForm()"><i class="bi bi-save me-1"></i>บันทึกงานซ่อม</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ทะเบียนงานซ่อม -->
+<div class="modal fade" id="grModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-md-down">
+    <div class="modal-content">
+      <div class="modal-header bg-success text-white py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-tools me-1"></i>ทะเบียนงานซ่อมบำรุงทั้งหมด</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-2 mb-3">
+          <div class="col-12 col-md-4"><input type="text" class="form-control form-control-sm" id="grQ" placeholder="ค้นหา..." oninput="grFilter()"></div>
+          <div class="col-6 col-md-3"><select class="form-select form-select-sm" id="grType" onchange="grFilter()"><option value="">ทุกประเภทงาน</option></select></div>
+          <div class="col-6 col-md-3"><select class="form-select form-select-sm" id="grRoad" onchange="grFilter()"><option value="">ทุกสายทาง</option></select></div>
+          <div class="col-12 col-md-2"><button class="btn btn-sm btn-primary w-100" onclick="makeSummaryReport()"><i class="bi bi-file-earmark-spreadsheet"></i> รายงาน</button></div>
+        </div>
+        <div class="alert alert-light border py-2 small mb-2" id="grSummary"></div>
+        <div id="grBody"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- สถิติ -->
+<div class="modal fade" id="statModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable modal-fullscreen-md-down">
+    <div class="modal-content">
+      <div class="modal-header bg-info text-white py-2">
+        <h6 class="modal-title fw-bold"><i class="bi bi-bar-chart-fill me-1"></i>สถิติงานซ่อมบำรุง</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="statBody"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ฟอร์มสายทาง -->
+<div class="modal fade" id="formModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down">
+    <div class="modal-content">
+      <div class="modal-header text-white py-2" style="background:var(--brand2)">
+        <h6 class="modal-title fw-bold" id="formTitle">เพิ่มข้อมูลสายทาง</h6>
+        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="row g-3">
+          <div class="col-lg-5">
+            <div class="sec-title"><i class="bi bi-file-text me-1"></i>ข้อมูลทั่วไป</div>
+            <div class="mb-2"><label class="form-label small fw-bold mb-1">รหัสสายทาง</label>
+              <input class="form-control form-control-sm" id="inId" placeholder="เช่น พย.ถ. 11-0001">
+              <div class="form-text" id="idMsg"></div></div>
+            <div class="mb-2"><label class="form-label small fw-bold mb-1">ชื่อสายทาง</label>
+              <input class="form-control form-control-sm" id="inName"></div>
+            <div class="mb-2"><label class="form-label small fw-bold mb-1">หมู่ที่ / หมู่บ้าน</label>
+              <select class="form-select form-select-sm" id="inVillage"></select></div>
+            <div class="row g-2 mb-2">
+              <div class="col-8"><label class="form-label small fw-bold mb-1">ประเภทผิวจราจร</label>
+                <select class="form-select form-select-sm" id="inSurface"></select></div>
+              <div class="col-4"><label class="form-label small fw-bold mb-1">สีเส้น</label>
+                <input type="color" class="form-control form-control-sm form-control-color w-100" id="inColor"></div>
+            </div>
+            <div class="row g-2 mb-2">
+              <div class="col-6"><label class="form-label small fw-bold mb-1">ระยะทาง (กม.)</label>
+                <input type="number" step="0.001" class="form-control form-control-sm" id="inLength">
+                <div class="form-check mt-1"><input class="form-check-input" type="checkbox" id="inAutoLen" checked>
+                  <label class="form-check-label small" for="inAutoLen">คำนวณจากเส้น</label></div></div>
+              <div class="col-6"><label class="form-label small fw-bold mb-1">ความกว้าง (ม.)</label>
+                <input type="number" step="0.01" class="form-control form-control-sm" id="inWidth"></div>
+            </div>
+            <div class="mb-2"><label class="form-label small fw-bold mb-1">สภาพการใช้งาน</label>
+              <select class="form-select form-select-sm" id="inStatus"></select></div>
+            <div class="mb-3"><label class="form-label small fw-bold mb-1">หมายเหตุ</label>
+              <textarea class="form-control form-control-sm" id="inNote" rows="2"></textarea></div>
+            <div class="sec-title"><i class="bi bi-images me-1"></i>รูปภาพสายทาง (<span id="imgCount">0</span>/<span id="imgMax">6</span>)</div>
+            <input type="file" class="form-control form-control-sm mb-1" id="inFiles" accept="image/*" multiple>
+            <div class="input-group input-group-sm mb-2">
+              <input class="form-control" id="inImgUrl" placeholder="หรือวางลิงก์รูป">
+              <button class="btn btn-outline-secondary" onclick="addImgUrl()">เพิ่ม</button></div>
+            <div class="thumb-grid" id="imgPreview"></div>
+          </div>
+          <div class="col-lg-7">
+            <div class="sec-title"><i class="bi bi-geo-alt-fill me-1"></i>แนวเส้นทางบนแผนที่</div>
+            <div class="d-flex flex-wrap gap-1 mb-2">
+              <button class="btn btn-sm btn-warning" id="btnDraw" onclick="toggleDraw()"><i class="bi bi-pencil-fill"></i> วาด</button>
+              <button class="btn btn-sm btn-success" onclick="snapAll()"><i class="bi bi-magic"></i> เกาะถนน</button>
+              <button class="btn btn-sm btn-outline-secondary" onclick="undoPoint()"><i class="bi bi-arrow-counterclockwise"></i> ถอย</button>
+              <button class="btn btn-sm btn-outline-dark" id="btnErase" onclick="toggleErase()"><i class="bi bi-eraser-fill"></i> ลบ</button>
+              <button class="btn btn-sm btn-outline-danger" onclick="clearPoints()"><i class="bi bi-x-octagon"></i> ล้าง</button>
+              <button class="btn btn-sm btn-info text-white" onclick="useGps()"><i class="bi bi-crosshair"></i> GPS</button>
+            </div>
+            <div id="editMap" class="mb-2"></div>
+            <div class="row g-2 mb-2">
+              <div class="col-6 col-md-3"><label class="form-label small mb-0">Lat เริ่ม</label><input type="number" step="any" class="form-control form-control-sm" id="inLat"></div>
+              <div class="col-6 col-md-3"><label class="form-label small mb-0">Lng เริ่ม</label><input type="number" step="any" class="form-control form-control-sm" id="inLng"></div>
+              <div class="col-6 col-md-3"><label class="form-label small mb-0">Lat สิ้นสุด</label><input type="number" step="any" class="form-control form-control-sm" id="inLatEnd"></div>
+              <div class="col-6 col-md-3"><label class="form-label small mb-0">Lng สิ้นสุด</label><input type="number" step="any" class="form-control form-control-sm" id="inLngEnd"></div>
+            </div>
+            <label class="form-label small fw-bold mb-1">พิกัดแนวเส้นทาง (<span id="ptCount">0</span> จุด)</label>
+            <textarea class="form-control form-control-sm pt-row" id="inPathText" rows="4"></textarea>
+            <button class="btn btn-sm btn-outline-primary mt-1" onclick="applyPathText()"><i class="bi bi-check2-square"></i> ใช้พิกัดที่พิมพ์</button>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer py-2">
+        <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">ยกเลิก</button>
+        <button class="btn btn-primary btn-sm px-4" id="btnSave"><i class="bi bi-save me-1"></i>บันทึก</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="trashModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header bg-danger text-white py-2"><h6 class="modal-title fw-bold"><i class="bi bi-trash3 me-1"></i>ถังขยะ</h6>
+  <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="trashBody"></div></div></div></div>
+
+<div class="modal fade" id="logModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content">
+  <div class="modal-header bg-dark text-white py-2"><h6 class="modal-title fw-bold"><i class="bi bi-clock-history me-1"></i>ประวัติการทำงาน</h6>
+  <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body" id="logBody"></div></div></div></div>
+
+<div class="modal fade" id="imgModal" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content bg-dark">
+  <div class="modal-body p-1 text-center"><img id="bigImg" src="" class="img-fluid rounded" alt="รูป"></div>
+  <div class="modal-footer py-1"><button class="btn btn-sm btn-light" data-bs-dismiss="modal">ปิด</button></div></div></div></div>
+
+<div class="loading" id="loading">
+  <div class="spinner-border text-primary" style="width:3rem;height:3rem"></div>
+  <div class="fw-bold text-primary" id="loadingText">กำลังทำงาน...</div>
+</div>
+<div class="toast-box" id="toastBox"></div>
+<div id="printArea"></div>
+<datalist id="matList"></datalist>
+<datalist id="unitList"></datalist>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="config.js"></script>
+<script>
+/* ===== ตัวเชื่อม API: ทำให้โค้ดเดิมที่ใช้ google.script.run ทำงานผ่าน fetch ได้ ===== */
+(function(){
+  function apiUrl(){
+    return (localStorage.getItem('rd_api_url') || (window.APP_CONFIG && window.APP_CONFIG.apiUrl) || '').trim();
+  }
+  function callApi(fn, args){
+    const url = apiUrl();
+    if(!url) return Promise.reject(new Error('ยังไม่ได้ตั้งค่าที่อยู่เซิร์ฟเวอร์'));
+    return fetch(url, {
+      method:'POST', redirect:'follow',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify({fn:fn, args:args})
+    }).then(function(res){
+      return res.json();
+    }, function(){
+      throw new Error('เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กรุณาตรวจสอบอินเทอร์เน็ต');
+    }).then(function(j){
+      if(j && j.__error) throw new Error(j.__error);
+      return j ? j.__result : null;
+    });
+  }
+  function Runner(ok, fail){
+    return new Proxy({}, { get:function(_, name){
+      if(name==='withSuccessHandler') return function(f){ return Runner(f, fail); };
+      if(name==='withFailureHandler') return function(f){ return Runner(ok, f); };
+      return function(){
+        const args = Array.prototype.slice.call(arguments);
+        callApi(String(name), args).then(
+          function(r){ if(ok) ok(r); },
+          function(e){ if(fail) fail(e); else console.error(e); });
+      };
+    }});
+  }
+  window.google = { script:{ run: Runner(null, null) } };
+  window.__callApi = callApi;
+  window.__apiUrl = apiUrl;
+})();
+
+/* ===== โหลดค่าตั้งต้นจากเซิร์ฟเวอร์ แล้วจึงเริ่มแอป ===== */
+(function(){
+  const $s = function(id){ return document.getElementById(id); };
+  function showSetup(msg){
+    $s('setupUrl').value = window.__apiUrl();
+    if(msg){ const e=$s('setupErr'); e.textContent=msg; e.classList.remove('d-none'); }
+    $s('setupScreen').style.display = 'flex';
+  }
+  function startApp(cfg){
+    window.CFG = cfg;
+    try{ localStorage.setItem('rd_cfg', JSON.stringify(cfg)); }catch(e){}
+    $s('setupScreen').style.display = 'none';
+    const sc = document.createElement('script');
+    sc.src = 'app.js?v=' + encodeURIComponent(cfg.version || '');
+    document.body.appendChild(sc);
+  }
+  function boot(){
+    if(!window.__apiUrl()) return showSetup('');
+    window.__callApi('getConfig', []).then(startApp, function(err){
+      let cached = null;
+      try{ cached = JSON.parse(localStorage.getItem('rd_cfg')||'null'); }catch(e){}
+      if(cached && !navigator.onLine){ startApp(cached); }
+      else showSetup(err.message);
+    });
+  }
+  $s('setupSave').onclick = function(){
+    const u = $s('setupUrl').value.trim();
+    if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){
+      const e=$s('setupErr'); e.textContent='URL ไม่ถูกต้อง ต้องขึ้นต้นด้วย https://script.google.com/ และลงท้ายด้วย /exec';
+      e.classList.remove('d-none'); return;
+    }
+    localStorage.setItem('rd_api_url', u);
+    $s('setupErr').classList.add('d-none');
+    boot();
+  };
+  boot();
+
+  if('serviceWorker' in navigator){
+    window.addEventListener('load', function(){ navigator.serviceWorker.register('sw.js').catch(function(){}); });
+  }
+})();
+</script>
+</body>
+</html>
