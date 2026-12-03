@@ -1,12 +1,14 @@
 /* Service Worker — เก็บไฟล์หน้าเว็บไว้เปิดเร็วและเปิดได้แม้สัญญาณอ่อน
  * ข้อมูลสายทาง/งานซ่อมมาจากเซิร์ฟเวอร์เสมอ (ไม่ถูกแคช) */
-const VERSION = 'rd-v6.1.0';
-const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.webmanifest',
+const VERSION = 'rd-v6.1.1';
+const SHELL = ['./', 'index.html', 'app.js', 'config.js', 'manifest.json',
                'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', function (e) {
-  e.waitUntil(caches.open(VERSION).then(function (c) { return c.addAll(SHELL); })
-    .then(function () { return self.skipWaiting(); }));
+  // แคชทีละไฟล์ ถ้าไฟล์ใดหาย (404) การติดตั้ง Service Worker จะไม่ล้มเหลวทั้งชุด
+  e.waitUntil(caches.open(VERSION).then(function (c) {
+    return Promise.all(SHELL.map(function (u) { return c.add(u).catch(function () {}); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener('activate', function (e) {
